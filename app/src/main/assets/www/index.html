@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CleanYourTV Launcher - Smart TV</title>
+    <!-- Tailwind CSS (offline, dentro do APK) -->
+    <script src="tailwind.js"></script>
+    <!-- Lucide Icons (offline, dentro do APK) -->
+    <script src="lucide.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['sans-serif'],
+                        display: ['sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --glass-opacity: 0.08;
+            --glass-blur: 22px;
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --wp-blur: 0px;
+            --wp-dim: 0.32;
+            --anim-speed: 0.28s;
+            --icon-radius: 26%;
+            --icon-scale: 1;
+        }
+
+        body {
+            background-color: #05070b;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+            margin: 0;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #wallpaper-stage {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            overflow: hidden;
+            background-color: #05070b;
+        }
+
+        #wallpaper-image {
+            position: absolute;
+            inset: -4%;
+            width: 108%;
+            height: 108%;
+            object-fit: cover;
+            filter: blur(var(--wp-blur));
+            transition: opacity 0.9s ease, filter 0.3s ease, transform 0.6s ease-out;
+            will-change: transform, opacity, filter;
+        }
+
+        @keyframes kenBurnsSlow {
+            0% { transform: scale(1) translate(0%, 0%); }
+            50% { transform: scale(1.07) translate(-1.2%, -0.8%); }
+            100% { transform: scale(1.02) translate(1%, 0.6%); }
+        }
+
+        .ken-burns-active {
+            animation: kenBurnsSlow 28s infinite alternate ease-in-out;
+        }
+
+        #wallpaper-dimmer {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background:
+                radial-gradient(circle at 50% 35%, rgba(0, 0, 0, calc(var(--wp-dim) * 0.45)) 0%, rgba(0, 0, 0, calc(var(--wp-dim) + 0.22)) 100%),
+                linear-gradient(to bottom, rgba(4, 6, 10, 0.38) 0%, rgba(4, 6, 10, 0.04) 42%, rgba(4, 6, 10, 0.68) 100%);
+            pointer-events: none;
+            transition: background 0.25s ease;
+        }
+
+        .liquid-glass {
+            background: rgba(255, 255, 255, var(--glass-opacity));
+            backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45),
+                        inset 0 1px 1px 0 rgba(255, 255, 255, 0.22);
+            transition: transform var(--anim-speed) cubic-bezier(0.22, 1, 0.36, 1),
+                        background var(--anim-speed) ease,
+                        border-color var(--anim-speed) ease,
+                        box-shadow var(--anim-speed) ease;
+        }
+
+        body.performance-mode .liquid-glass {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            background: rgba(0, 0, 0, 0.6) !important;
+            box-shadow: none !important;
+            border: 1px solid rgba(255,255,255,0.1) !important;
+        }
+
+        body.performance-mode #wallpaper-image {
+            animation: none !important;
+            filter: none !important;
+        }
+
+        body.performance-mode #wallpaper-dimmer {
+            background: rgba(0,0,0,0.5) !important;
+        }
+
+        .app-icon-tile {
+            border-radius: var(--icon-radius);
+            transition: transform var(--anim-speed) cubic-bezier(0.22, 1, 0.36, 1),
+                        box-shadow var(--anim-speed) ease,
+                        border-radius 0.3s ease;
+        }
+
+        body.performance-mode .app-icon-tile {
+            transition: none !important;
+        }
+
+        .focusable {
+            outline: none;
+            position: relative;
+        }
+
+        .focusable.is-focused {
+            transform: scale(1.075) translateY(-4px);
+            z-index: 25;
+        }
+
+        body.performance-mode .focusable.is-focused {
+            transform: scale(1.03) !important;
+        }
+
+        .app-tile-wrapper.is-focused .app-icon-tile {
+            box-shadow: 0 18px 38px -8px rgba(0, 0, 0, 0.78),
+                        0 0 28px 2px var(--brand-glow, rgba(255, 255, 255, 0.35)),
+                        inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.65);
+            border-color: rgba(255, 255, 255, 0.75);
+        }
+
+        body.performance-mode .app-tile-wrapper.is-focused .app-icon-tile {
+            box-shadow: 0 0 10px rgba(255,255,255,0.2) !important;
+        }
+
+        .ui-btn.is-focused {
+            background: rgba(255, 255, 255, 0.22);
+            border-color: rgba(255, 255, 255, 0.7);
+            box-shadow: 0 14px 30px -6px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 255, 255, 0.2);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            transition: transform 0.15s ease;
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.94); opacity: 0.85; }
+            50% { transform: scale(1.04); opacity: 1; }
+            100% { transform: scale(0.94); opacity: 0.85; }
+        }
+        .animate-pulse-ring { animation: pulseRing 1.8s infinite ease-in-out; }
+
+        .perf-badge {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between px-6 py-6 sm:px-10 sm:py-7 lg:px-14 lg:py-8 selection:bg-white/20">
+
+    <!-- WALLPAPER -->
+    <div id="wallpaper-stage">
+        <img id="wallpaper-image"
+             src="wallpapers/imagem 1.jpg"
+             alt="Papel de Parede Smart TV"
+             class="ken-burns-active"
+             onerror="this.style.display='none'">
+    </div>
+    <div id="wallpaper-dimmer"></div>
+
+    <!-- CABEÇALHO -->
+    <header class="flex flex-col md:flex-row md:items-start justify-between gap-4 w-full max-w-[1680px] mx-auto z-10">
+        <div id="clock-wrapper" class="flex flex-col transition-all duration-300 origin-top-left">
+            <div class="flex items-baseline gap-2.5">
+                <h1 id="clock-time" class="font-display text-6xl sm:text-7xl lg:text-[5.5rem] font-extralight tracking-tight leading-none text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)]">16:15</h1>
+                <div class="flex flex-col justify-end">
+                    <span id="clock-ampm" class="hidden text-xs sm:text-sm font-semibold tracking-widest text-white/75 uppercase drop-shadow">PM</span>
+                    <span id="clock-seconds" class="text-lg sm:text-2xl font-light text-white/60 tracking-wider drop-shadow">00</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 mt-2 pl-0.5">
+                <p id="clock-date" class="text-sm sm:text-base font-normal text-white/85 capitalize tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]">Quinta-feira, 3 de dezembro</p>
+                <span class="text-white/35">•</span>
+                <span class="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70 bg-black/25 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/15">CleanYourTV UI</span>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 self-start md:self-auto">
+            <div id="weather-widget" class="liquid-glass rounded-2xl px-4 py-2 flex items-center gap-3 transition-opacity duration-300">
+                <div class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300">
+                    <i data-lucide="sun" class="w-4 h-4"></i>
+                </div>
+                <div class="leading-tight">
+                    <div class="text-sm font-semibold text-white">31°C</div>
+                    <div class="text-[11px] text-white/70">Teresina • Céu Limpo</div>
+                </div>
+            </div>
+
+            <div class="liquid-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-white/90" title="Wi-Fi Conectado">
+                <i data-lucide="wifi" class="w-4 h-4 text-emerald-400"></i>
+                <span class="text-xs font-medium hidden sm:inline text-white/80">Wi-Fi</span>
+            </div>
+
+            <button id="btn-wallpaper" data-row="0" data-col="0" onclick="cycleWallpaper()" onmouseenter="setFocus(0, 0)" class="focusable ui-btn liquid-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-white/90 hover:text-white cursor-pointer" title="Próximo Papel de Parede">
+                <i data-lucide="image" class="w-4 h-4 text-sky-300"></i>
+                <span id="wallpaper-quick-name" class="text-xs font-medium hidden lg:inline">Imagem 1</span>
+            </button>
+
+            <button id="btn-edit-fav" data-row="0" data-col="1" onclick="toggleEditMode()" onmouseenter="setFocus(0, 1)" class="focusable ui-btn liquid-glass rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-white/90 hover:text-white cursor-pointer" title="Organizar Favoritos (Tecla F)">
+                <i data-lucide="pin" class="w-4 h-4 text-amber-300"></i>
+                <span id="edit-mode-label" class="text-xs font-medium hidden sm:inline">Favoritos</span>
+            </button>
+
+            <button id="btn-settings" data-row="0" data-col="2" onclick="openSettingsDrawer()" onmouseenter="setFocus(0, 2)" class="focusable ui-btn liquid-glass rounded-2xl p-2.5 flex items-center gap-2 text-white/95 hover:text-white cursor-pointer" aria-label="Configurações" title="Configurações (Tecla S ou C)">
+                <i data-lucide="settings" class="w-4 h-4 text-white"></i>
+                <span class="text-xs font-medium hidden xl:inline pr-1">Ajustes</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ESPAÇO HERO -->
+    <div id="hero-showcase-spacer" class="flex-1 min-h-[18vh] sm:min-h-[24vh] lg:min-h-[28vh] flex items-end justify-end max-w-[1680px] w-full mx-auto pointer-events-none pb-2">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-black/25 backdrop-blur-md border border-white/10 text-[11px] text-white/65">
+            <i data-lucide="sparkles" class="w-3 h-3 text-white/60"></i>
+            <span id="hero-wallpaper-caption">Imagem 1 • UHD</span>
+        </div>
+    </div>
+
+    <!-- PRINCIPAL -->
+    <main class="w-full max-w-[1680px] mx-auto flex flex-col gap-6 z-10 pb-2">
+        <section aria-labelledby="favorites-heading" class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2.5">
+                    <h2 id="favorites-heading" class="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 drop-shadow">Favoritos</h2>
+                    <span id="fav-count-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/30 backdrop-blur-md text-white/70 border border-white/10">7</span>
+                </div>
+                <p id="edit-hint" class="hidden text-xs text-amber-300 font-medium bg-black/40 px-3 py-0.5 rounded-full backdrop-blur-md border border-amber-400/30">Modo Edição: clique ou pressione Enter em qualquer app para fixar/remover dos Favoritos</p>
+            </div>
+            <div id="favorites-container" class="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar py-2.5 px-1.5 -mx-1.5"></div>
+        </section>
+
+        <section aria-labelledby="installed-heading" class="flex flex-col gap-2.5">
+            <div class="flex items-center justify-between px-1">
+                <div class="flex items-center gap-2.5">
+                    <h2 id="installed-heading" class="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 drop-shadow">Apps Instalados</h2>
+                    <span id="installed-count-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/30 backdrop-blur-md text-white/70 border border-white/10">18</span>
+                </div>
+                <span id="focused-app-status" class="text-xs text-white/75 font-medium truncate drop-shadow">Netflix</span>
+            </div>
+            <div id="installed-container" class="grid gap-3.5 sm:gap-4 py-2 px-1.5 -mx-1.5" style="grid-template-columns: repeat(9, minmax(0, 1fr));"></div>
+        </section>
+    </main>
+
+    <!-- RODAPÉ -->
+    <footer class="w-full max-w-[1680px] mx-auto pt-2 flex flex-wrap items-center justify-between gap-4 text-[11px] text-white/55 z-10">
+        <div class="flex flex-wrap items-center gap-4">
+            <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-black/35 border border-white/15 text-white/80 font-sans">← ↑ ↓ →</kbd> Navegar</span>
+            <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-black/35 border border-white/15 text-white/80 font-sans">Enter</kbd> Abrir App</span>
+            <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-black/35 border border-white/15 text-white/80 font-sans">F</kbd> Favoritar</span>
+            <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-black/35 border border-white/15 text-white/80 font-sans">S / C</kbd> Configurações</span>
+        </div>
+        <div class="text-white/45">Sem anúncios • Sem rastreamento • 100% Offline</div>
+    </footer>
+
+    <!-- PAINEL DE CONFIGURAÇÕES -->
+    <aside id="settings-drawer" class="fixed inset-0 z-50 hidden justify-end bg-black/60 backdrop-blur-sm transition-opacity duration-300">
+        <div class="flex-1" onclick="closeSettingsDrawer()"></div>
+        <div class="w-full max-w-2xl h-full bg-[#0b0f17]/90 backdrop-blur-2xl border-l border-white/15 shadow-2xl flex flex-col overflow-hidden text-white">
+            <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400/30 to-indigo-500/30 border border-white/20 flex items-center justify-center text-sky-300"><i data-lucide="sliders" class="w-5 h-5"></i></div>
+                    <div>
+                        <div class="flex items-center gap-2"><h2 class="text-lg font-bold tracking-tight">Configurações</h2></div>
+                        <p class="text-xs text-white/55">Privacidade e desempenho</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsDrawer()" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-white/75 hover:text-white transition cursor-pointer" title="Fechar (Esc)"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="px-6 pt-3 pb-0 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar bg-white/[0.01]">
+                <button onclick="switchSettingsTab('wallpaper')" data-tab="wallpaper" class="settings-tab active-tab px-4 py-2.5 text-xs font-semibold border-b-2 border-white text-white flex items-center gap-2 whitespace-nowrap cursor-pointer"><i data-lucide="image" class="w-3.5 h-3.5"></i> Papel de Parede</button>
+                <button onclick="switchSettingsTab('clock')" data-tab="clock" class="settings-tab px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-white/55 hover:text-white flex items-center gap-2 whitespace-nowrap cursor-pointer"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Relógio & Tela</button>
+                <button onclick="switchSettingsTab('icons')" data-tab="icons" class="settings-tab px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-white/55 hover:text-white flex items-center gap-2 whitespace-nowrap cursor-pointer"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Ícones & Grade</button>
+                <button onclick="switchSettingsTab('system')" data-tab="system" class="settings-tab px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-white/55 hover:text-white flex items-center gap-2 whitespace-nowrap cursor-pointer"><i data-lucide="cpu" class="w-3.5 h-3.5"></i> Sistema & Desempenho</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-6 space-y-6">
+                <!-- ABA WALLPAPER -->
+                <div id="tab-panel-wallpaper" class="settings-panel space-y-6">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between"><label class="text-xs font-semibold uppercase tracking-wider text-white/70">Galeria Local</label><span id="wp-active-title" class="text-xs text-sky-300 font-medium">Imagem 1</span></div>
+                        <div id="wallpaper-presets-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-white/70 block">Sua própria imagem</label>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-xs text-white/55">Carregue uma imagem da TV ou pendrive:</span>
+                            <label class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white cursor-pointer flex items-center gap-1.5"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Escolher Arquivo <input type="file" accept="image/*" onchange="handleWallpaperFileUpload(event)" class="hidden"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA RELÓGIO -->
+                <div id="tab-panel-clock" class="settings-panel hidden space-y-5">
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+                        <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-white/80">Escala do Relógio</span><span id="val-clockScale" class="text-sky-300 font-semibold">100%</span></div><input id="range-clockScale" type="range" min="75" max="135" step="5" value="100" oninput="updateSetting('clockScale', Number(this.value))" class="w-full"></div>
+                        <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-white/80">Área Superior do Wallpaper</span><span id="val-heroSpace" class="text-sky-300 font-semibold">Média</span></div><input id="range-heroSpace" type="range" min="12" max="42" step="2" value="26" oninput="updateSetting('heroSpace', Number(this.value))" class="w-full"></div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3.5">
+                        <div class="flex items-center justify-between"><div><div class="text-sm font-medium">Formato 24 Horas</div><div class="text-xs text-white/50">Desative para 12h</div></div><button id="toggle-format24h" onclick="toggleBooleanSetting('format24h')" class="toggle-switch w-12 h-6 rounded-full bg-emerald-500 p-1 transition-colors flex items-center justify-end cursor-pointer"><span class="w-4 h-4 rounded-full bg-white shadow"></span></button></div>
+                        <div class="flex items-center justify-between pt-3 border-t border-white/10"><div><div class="text-sm font-medium">Exibir Segundos</div><div class="text-xs text-white/50">Contador ao lado dos minutos</div></div><button id="toggle-showSeconds" onclick="toggleBooleanSetting('showSeconds')" class="toggle-switch w-12 h-6 rounded-full bg-emerald-500 p-1 transition-colors flex items-center justify-end cursor-pointer"><span class="w-4 h-4 rounded-full bg-white shadow"></span></button></div>
+                    </div>
+                </div>
+
+                <!-- ABA ÍCONES -->
+                <div id="tab-panel-icons" class="settings-panel hidden space-y-5">
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-white/70 block">Formato dos Ícones</label>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <button onclick="updateSetting('iconShape', 'squircle')" data-shape="squircle" class="shape-btn p-3 rounded-xl border border-white bg-white/15 text-xs font-semibold flex flex-col items-center gap-2 cursor-pointer"><span class="w-7 h-7 rounded-[28%] bg-sky-400/80 block"></span> Squircle</button>
+                            <button onclick="updateSetting('iconShape', 'rounded')" data-shape="rounded" class="shape-btn p-3 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-semibold flex flex-col items-center gap-2 cursor-pointer"><span class="w-7 h-7 rounded-lg bg-sky-400/80 block"></span> Arredondado</button>
+                            <button onclick="updateSetting('iconShape', 'circle')" data-shape="circle" class="shape-btn p-3 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-semibold flex flex-col items-center gap-2 cursor-pointer"><span class="w-7 h-7 rounded-full bg-sky-400/80 block"></span> Circular</button>
+                        </div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+                        <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-white/80">Tamanho dos Ícones</span><span id="val-iconSize" class="text-sky-300 font-semibold">Médio</span></div><input id="range-iconSize" type="range" min="1" max="3" step="1" value="2" oninput="updateSetting('iconSize', Number(this.value))" class="w-full"></div>
+                        <div class="space-y-1.5"><div class="flex justify-between text-xs"><span class="text-white/80">Colunas na Grade</span><span id="val-gridCols" class="text-sky-300 font-semibold">9 colunas</span></div><input id="range-gridCols" type="range" min="6" max="12" step="1" value="9" oninput="updateSetting('gridCols', Number(this.value))" class="w-full"></div>
+                    </div>
+                </div>
+
+                <!-- ABA SISTEMA & DESEMPENHO -->
+                <div id="tab-panel-system" class="settings-panel hidden space-y-5">
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-sm font-medium">Modo Desempenho (Leve)</div>
+                                <div class="text-xs text-white/50">Desliga blur, animações, Ken Burns e slideshow para liberar memória e GPU</div>
+                            </div>
+                            <button id="toggle-performance" onclick="toggleBooleanSetting('performanceMode')" class="toggle-switch w-12 h-6 rounded-full bg-white/15 p-1 transition-colors flex items-center justify-start cursor-pointer"><span class="w-4 h-4 rounded-full bg-white shadow"></span></button>
+                        </div>
+                        <div class="space-y-1.5 pt-3 border-t border-white/10">
+                            <div class="flex justify-between text-xs"><span class="text-white/80">Velocidade das Animações</span><span id="val-animSpeed" class="text-sky-300 font-semibold">Fluida (0.28s)</span></div>
+                            <input id="range-animSpeed" type="range" min="1" max="3" step="1" value="2" oninput="updateSetting('animSpeed', Number(this.value))" class="w-full">
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-sm font-medium">Liberar Memória (Cache)</div>
+                                <div class="text-xs text-white/50">Limpa o cache do WebView e forçar coleta de memória</div>
+                            </div>
+                            <button onclick="clearMemoryCache()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"><i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1.5"></i> Limpar Agora</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-400/25 flex items-center justify-between gap-4">
+                        <div><div class="text-sm font-semibold text-rose-200">Restaurar Padrões</div><div class="text-xs text-rose-200/70">Redefine tema, relógio, grade e favoritos originais</div></div>
+                        <button onclick="resetAllSettings()" class="px-4 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap">Restaurar Tudo</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-white/10 bg-black/30 flex items-center justify-between">
+                <span class="text-[11px] text-white/50">Sem conexão com a internet necessária</span>
+                <button onclick="closeSettingsDrawer()" class="px-5 py-2 rounded-xl bg-white text-slate-950 font-semibold text-xs hover:bg-white/90 transition cursor-pointer">Concluir</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MODAL DE LANÇAMENTO -->
+    <div id="launch-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xl transition-opacity duration-300 px-4">
+        <div class="liquid-glass rounded-3xl p-8 sm:p-10 max-w-sm w-full flex flex-col items-center text-center relative overflow-hidden">
+            <div id="launch-glow" class="absolute -top-16 w-48 h-48 rounded-full blur-3xl opacity-45 pointer-events-none"></div>
+            <div id="launch-icon-wrapper" class="w-24 h-24 rounded-3xl overflow-hidden flex items-center justify-center mb-5 shadow-2xl animate-pulse-ring border border-white/25"></div>
+            <h3 id="launch-title" class="text-xl font-bold text-white tracking-tight">Netflix</h3>
+            <p class="text-xs text-white/60 mt-1">Iniciando aplicativo...</p>
+            <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden mt-6"><div id="launch-progress" class="h-full bg-white rounded-full transition-all duration-300 ease-out" style="width: 0%;"></div></div>
+            <button onclick="closeLaunchModal()" class="mt-6 px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white/90 transition cursor-pointer">Cancelar (Esc)</button>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT -->
+    <script>
+        // --- LOGOTIPOS SVG (embutidos, sem internet) ---
+        const APP_LOGOS = {
+            netflix: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#111111"/><path d="M31 20h13l15 41V20h12v60H58L43 39v41H31V20z" fill="#E50914"/><path d="M31 20h13l27 60H58L31 20z" fill="#FF1F2C"/></svg>`,
+            youtube: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#FFFFFF"/><rect x="16" y="27" width="68" height="46" rx="13" fill="#FF0000"/><polygon points="43,39 63,50 43,61" fill="#FFFFFF"/></svg>`,
+            prime: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="primeBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00A8E1"/><stop offset="100%" stop-color="#00527A"/></linearGradient></defs><rect width="100" height="100" fill="url(#primeBg)"/><text x="50" y="51" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="800" font-size="21" letter-spacing="-0.5">prime</text><path d="M26 62 Q50 75 74 60" stroke="#FFFFFF" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M68 57 L76 60 L72 67" stroke="#FFFFFF" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            disney: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="disneyBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#061438"/><stop offset="100%" stop-color="#113CCF"/></linearGradient></defs><rect width="100" height="100" fill="url(#disneyBg)"/><path d="M22 54 A30 24 0 0 1 78 44" stroke="#60A5FA" stroke-width="2.5" fill="none" stroke-linecap="round"/><text x="46" y="62" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="800" font-size="20">Disney</text><path d="M76 47 v14 M69 54 h14" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/></svg>`,
+            max: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="maxBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#002BE7"/><stop offset="100%" stop-color="#3B0764"/></linearGradient></defs><rect width="100" height="100" fill="url(#maxBg)"/><text x="50" y="57" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="800" font-size="26" letter-spacing="-1">max</text></svg>`,
+            spotify: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#121212"/><circle cx="50" cy="50" r="32" fill="#1ED760"/><path d="M35 42 Q50 37 66 44" stroke="#121212" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M37 51 Q50 47 63 53" stroke="#121212" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M39 59 Q50 56 60 61" stroke="#121212" stroke-width="3.6" fill="none" stroke-linecap="round"/></svg>`,
+            twitch: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#9146FF"/><path d="M27 22 L22 33 V71 H35 V81 L45 71 H56 L76 51 V22 H27 Z M68 48 L59 57 H46 L38 65 V57 H29 V29 H68 V48 Z" fill="#FFFFFF"/><rect x="55" y="36" width="5" height="13" fill="#FFFFFF"/><rect x="42" y="36" width="5" height="13" fill="#FFFFFF"/></svg>`,
+            globoplay: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="globoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FF5500"/><stop offset="100%" stop-color="#E11D48"/></linearGradient></defs><rect width="100" height="100" fill="url(#globoBg)"/><polygon points="38,31 70,50 38,69" fill="#FFFFFF"/></svg>`,
+            crunchyroll: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#F47521"/><circle cx="50" cy="50" r="27" fill="#FFFFFF"/><circle cx="54" cy="50" r="19" fill="#F47521"/><circle cx="62" cy="43" r="6" fill="#FFFFFF"/></svg>`,
+            appletv: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#141416"/><text x="48" y="58" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="27" letter-spacing="-1">tv+</text></svg>`,
+            plex: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#1F2326"/><polygon points="36,24 54,24 68,50 54,76 36,76 50,50" fill="#E5A00D"/></svg>`,
+            steamlink: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="steamBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#171A21"/><stop offset="100%" stop-color="#1B2838"/></linearGradient></defs><rect width="100" height="100" fill="url(#steamBg)"/><circle cx="62" cy="38" r="13" stroke="#66C0F4" stroke-width="5" fill="none"/><circle cx="62" cy="38" r="6" fill="#66C0F4"/><circle cx="36" cy="64" r="9" stroke="#66C0F4" stroke-width="4" fill="none"/><line x1="43" y1="57" x2="53" y2="47" stroke="#66C0F4" stroke-width="6" stroke-linecap="round"/></svg>`,
+            kodi: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#101C26"/><polygon points="50,18 65,33 35,63 20,48" fill="#17B2E7"/><polygon points="70,38 82,50 70,62 58,50" fill="#17B2E7"/><polygon points="50,58 65,73 50,85 35,73" fill="#17B2E7"/></svg>`,
+            smarttube: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#18181B"/><rect x="18" y="27" width="64" height="46" rx="12" fill="#DC2626"/><polygon points="43,39 62,50 43,61" fill="#FFFFFF"/><circle cx="74" cy="31" r="7" fill="#38BDF8"/></svg>`,
+            retroarch: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#1E293B"/><path d="M32 34 L38 42 H62 L68 34 L72 37 L67 44 H76 L80 58 H70 L74 66 H66 L62 58 H38 L34 66 H26 L30 58 H20 L24 44 H33 L28 37 Z" fill="#F8FAFC"/><rect x="36" y="48" width="5" height="5" fill="#1E293B"/><rect x="59" y="48" width="5" height="5" fill="#1E293B"/></svg>`,
+            stremio: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#2A1B4E"/><polygon points="50,18 82,50 50,82 18,50" fill="#7B5BF2"/><polygon points="44,38 63,50 44,62" fill="#FFFFFF"/></svg>`,
+            vlc: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect width="100" height="100" fill="#1C1917"/><polygon points="50,20 68,74 32,74" fill="#FF8800"/><polygon points="44,38 56,38 59,48 41,48" fill="#FFFFFF"/><polygon points="38,57 62,57 65,66 35,66" fill="#FFFFFF"/><rect x="24" y="72" width="52" height="7" rx="3" fill="#FF8800"/></svg>`,
+            settings: `<svg viewBox="0 0 100 100" class="w-full h-full"><defs><linearGradient id="setBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="100" height="100" fill="url(#setBg)"/><circle cx="50" cy="50" r="14" stroke="#E2E8F0" stroke-width="6" fill="none"/><path d="M50 22 V30 M50 70 V78 M22 50 H30 M70 50 H78 M30 30 L36 36 M64 64 L70 70 M70 30 L64 36 M36 64 L30 70" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/></svg>`
+        };
+
+        const DEFAULT_APPS = [
+            { id: 'netflix', name: 'Netflix', favorite: true, glow: 'rgba(229, 9, 20, 0.65)' },
+            { id: 'youtube', name: 'YouTube', favorite: true, glow: 'rgba(255, 0, 0, 0.6)' },
+            { id: 'prime', name: 'Prime Video', favorite: true, glow: 'rgba(0, 168, 225, 0.65)' },
+            { id: 'disney', name: 'Disney+', favorite: true, glow: 'rgba(17, 60, 207, 0.75)' },
+            { id: 'max', name: 'HBO Max', favorite: true, glow: 'rgba(124, 58, 237, 0.7)' },
+            { id: 'spotify', name: 'Spotify', favorite: true, glow: 'rgba(30, 215, 96, 0.6)' },
+            { id: 'twitch', name: 'Twitch', favorite: true, glow: 'rgba(145, 70, 255, 0.68)' },
+            { id: 'globoplay', name: 'Globoplay', favorite: false, glow: 'rgba(255, 85, 0, 0.65)' },
+            { id: 'crunchyroll', name: 'Crunchyroll', favorite: false, glow: 'rgba(244, 117, 33, 0.65)' },
+            { id: 'appletv', name: 'Apple TV+', favorite: false, glow: 'rgba(255, 255, 255, 0.45)' },
+            { id: 'plex', name: 'Plex', favorite: false, glow: 'rgba(229, 160, 13, 0.65)' },
+            { id: 'steamlink', name: 'Steam Link', favorite: false, glow: 'rgba(102, 192, 244, 0.6)' },
+            { id: 'kodi', name: 'Kodi', favorite: false, glow: 'rgba(23, 178, 231, 0.65)' },
+            { id: 'smarttube', name: 'SmartTube', favorite: false, glow: 'rgba(220, 38, 38, 0.65)' },
+            { id: 'retroarch', name: 'RetroArch', favorite: false, glow: 'rgba(148, 163, 184, 0.55)' },
+            { id: 'stremio', name: 'Stremio', favorite: false, glow: 'rgba(123, 91, 242, 0.68)' },
+            { id: 'vlc', name: 'VLC', favorite: false, glow: 'rgba(255, 136, 0, 0.65)' },
+            { id: 'settings', name: 'Configurações', favorite: false, glow: 'rgba(148, 163, 184, 0.6)', isSettingsApp: true }
+        ];
+
+        const WALLPAPER_PRESETS = [
+            { id: 'imagem1', title: 'Imagem 1', caption: 'Imagem 1 • UHD', url: 'wallpapers/imagem 1.jpg', thumb: 'wallpapers/imagem 1.jpg' },
+            { id: 'imagem2', title: 'Imagem 2', caption: 'Imagem 2 • UHD', url: 'wallpapers/imagem 2.jpg', thumb: 'wallpapers/imagem 2.jpg' },
+            { id: 'imagem3', title: 'Imagem 3', caption: 'Imagem 3 • UHD', url: 'wallpapers/imagem 3.jpg', thumb: 'wallpapers/imagem 3.jpg' }
+        ];
+
+        const DEFAULT_SETTINGS = {
+            wpIndex: 0, customWpUrl: '', customWpTitle: '',
+            slideshow: false, slideshowInterval: 30, wpBlur: 0, wpDim: 32, kenBurns: true,
+            clockScale: 100, heroSpace: 26, format24h: true, showSeconds: true, clockBold: false, showWeather: true,
+            iconShape: 'squircle', iconSize: 2, gridCols: 9, glassIntensity: 8, showLabels: true,
+            uiSounds: true, animSpeed: 2,
+            performanceMode: false
+        };
+
+        let settings = { ...DEFAULT_SETTINGS };
+        let apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+
+        let navState = {
+            focusRow: 1, focusCol: 0, editMode: false,
+            slideshowTimer: null, launchTimer: null
+        };
+
+        // WEB AUDIO (opcional, desligado no modo performance)
+        let audioCtx = null;
+        function playUiSound(type = 'move') {
+            if (!settings.uiSounds || settings.performanceMode) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+                if (type === 'move') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(340, now);
+                    osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+                    gain.gain.setValueAtTime(0.035, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now); osc.stop(now + 0.055);
+                } else if (type === 'select') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.start(now); osc.stop(now + 0.13);
+                } else if (type === 'fav') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, now);
+                    osc.frequency.setValueAtTime(880, now + 0.06);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now); osc.stop(now + 0.15);
+                }
+            } catch (e) {}
+        }
+
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const ampmEl = document.getElementById('clock-ampm');
+            if (settings.format24h) {
+                ampmEl.classList.add('hidden');
+                document.getElementById('clock-time').textContent = `${String(hours).padStart(2, '0')}:${minutes}`;
+            } else {
+                const ampm = hours >= 12 ? 'PM' : 'AM';
+                hours = hours % 12 || 12;
+                ampmEl.textContent = ampm;
+                ampmEl.classList.remove('hidden');
+                document.getElementById('clock-time').textContent = `${String(hours).padStart(2, '0')}:${minutes}`;
+            }
+            const secEl = document.getElementById('clock-seconds');
+            secEl.textContent = seconds;
+            secEl.style.display = settings.showSeconds ? 'inline' : 'none';
+            const dateStr = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+            document.getElementById('clock-date').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+        }
+
+        function applyPerformanceMode() {
+            const root = document.documentElement;
+            const body = document.body;
+
+            if (settings.performanceMode) {
+                body.classList.add('performance-mode');
+                root.style.setProperty('--glass-opacity', '0');
+                root.style.setProperty('--glass-blur', '0px');
+                root.style.setProperty('--wp-blur', '0px');
+                root.style.setProperty('--wp-dim', '0.5');
+                root.style.setProperty('--anim-speed', '0.01s');
+                settings.kenBurns = false;
+                settings.slideshow = false;
+                settings.uiSounds = false;
+            } else {
+                body.classList.remove('performance-mode');
+            }
+        }
+
+        function applyAllSettings() {
+            const root = document.documentElement;
+            const wpImg = document.getElementById('wallpaper-image');
+
+            applyPerformanceMode();
+
+            if (settings.customWpUrl) {
+                wpImg.src = settings.customWpUrl;
+                document.getElementById('wallpaper-quick-name').textContent = settings.customWpTitle || 'Personalizado';
+                document.getElementById('hero-wallpaper-caption').textContent = `${settings.customWpTitle || 'Papel de Parede Personalizado'} • UHD`;
+                document.getElementById('wp-active-title').textContent = settings.customWpTitle || 'Personalizado';
+            } else {
+                const preset = WALLPAPER_PRESETS[settings.wpIndex] || WALLPAPER_PRESETS[0];
+                wpImg.src = preset.url;
+                document.getElementById('wallpaper-quick-name').textContent = preset.title;
+                document.getElementById('hero-wallpaper-caption').textContent = preset.caption;
+                document.getElementById('wp-active-title').textContent = preset.title;
+            }
+            wpImg.style.display = 'block';
+
+            root.style.setProperty('--wp-blur', settings.performanceMode ? '0px' : `${settings.wpBlur}px`);
+            root.style.setProperty('--wp-dim', (settings.wpDim / 100).toFixed(2));
+            wpImg.classList.toggle('ken-burns-active', settings.kenBurns && !settings.performanceMode);
+
+            const clockWrapper = document.getElementById('clock-wrapper');
+            clockWrapper.style.transform = `scale(${settings.clockScale / 100})`;
+            const clockTime = document.getElementById('clock-time');
+            clockTime.classList.toggle('font-extralight', !settings.clockBold);
+            clockTime.classList.toggle('font-bold', settings.clockBold);
+
+            const spacer = document.getElementById('hero-showcase-spacer');
+            spacer.style.minHeight = `${settings.heroSpace}vh`;
+            document.getElementById('weather-widget').style.display = settings.showWeather ? 'flex' : 'none';
+            updateClock();
+
+            const shapeMap = { squircle: '26%', rounded: '16px', circle: '50%' };
+            root.style.setProperty('--icon-radius', shapeMap[settings.iconShape] || '26%');
+            root.style.setProperty('--glass-opacity', (settings.glassIntensity / 100).toFixed(2));
+
+            const instGrid = document.getElementById('installed-container');
+            instGrid.style.gridTemplateColumns = `repeat(${settings.gridCols}, minmax(0, 1fr))`;
+
+            const speedMap = { 1: '0.12s', 2: '0.28s', 3: '0.45s' };
+            root.style.setProperty('--anim-speed', settings.performanceMode ? '0.01s' : (speedMap[settings.animSpeed] || '0.28s'));
+
+            setupSlideshow();
+            syncSettingsUI();
+            renderApps();
+        }
+
+        function syncSettingsUI() {
+            document.getElementById('range-wpBlur')?.setAttribute('value', settings.wpBlur);
+            document.getElementById('val-wpBlur')?.textContent = `${settings.wpBlur}px`;
+            document.getElementById('range-wpDim')?.setAttribute('value', settings.wpDim);
+            document.getElementById('val-wpDim')?.textContent = `${settings.wpDim}%`;
+            document.getElementById('range-clockScale')?.setAttribute('value', settings.clockScale);
+            document.getElementById('val-clockScale')?.textContent = `${settings.clockScale}%`;
+            document.getElementById('range-heroSpace')?.setAttribute('value', settings.heroSpace);
+            document.getElementById('val-heroSpace')?.textContent = settings.heroSpace < 20 ? 'Compacta' : settings.heroSpace > 32 ? 'Cinema (Ampla)' : 'Equilibrada';
+            document.getElementById('range-iconSize')?.setAttribute('value', settings.iconSize);
+            const sizeLabels = { 1: 'Compacto', 2: 'Médio', 3: 'Grande' };
+            document.getElementById('val-iconSize')?.textContent = sizeLabels[settings.iconSize];
+            document.getElementById('range-gridCols')?.setAttribute('value', settings.gridCols);
+            document.getElementById('val-gridCols')?.textContent = `${settings.gridCols} colunas`;
+            document.getElementById('range-glassIntensity')?.setAttribute('value', settings.glassIntensity);
+            document.getElementById('val-glassIntensity')?.textContent = `${settings.glassIntensity}%`;
+            document.getElementById('range-animSpeed')?.setAttribute('value', settings.animSpeed);
+            const animLabels = { 1: 'Instantânea (0.12s)', 2: 'Fluida (0.28s)', 3: 'Cinematográfica (0.45s)' };
+            document.getElementById('val-animSpeed')?.textContent = animLabels[settings.animSpeed];
+            document.getElementById('select-slideshow-interval')?.setAttribute('value', settings.slideshowInterval);
+
+            const boolKeys = ['slideshow', 'kenBurns', 'format24h', 'showSeconds', 'clockBold', 'showWeather', 'showLabels', 'uiSounds', 'performanceMode'];
+            boolKeys.forEach(key => {
+                const btn = document.getElementById(`toggle-${key}`);
+                if (!btn) return;
+                if (settings[key]) {
+                    btn.classList.remove('bg-white/15', 'justify-start');
+                    btn.classList.add('bg-emerald-500', 'justify-end');
+                } else {
+                    btn.classList.remove('bg-emerald-500', 'justify-end');
+                    btn.classList.add('bg-white/15', 'justify-start');
+                }
+            });
+
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                const active = btn.getAttribute('data-shape') === settings.iconShape;
+                btn.classList.toggle('border-white', active);
+                btn.classList.toggle('bg-white/15', active);
+                btn.classList.toggle('border-white/10', !active);
+                btn.classList.toggle('bg-white/[0.04]', !active);
+            });
+        }
+
+        function updateSetting(key, value) {
+            settings[key] = value;
+            playUiSound('move');
+            applyAllSettings();
+        }
+
+        function toggleBooleanSetting(key) {
+            settings[key] = !settings[key];
+            playUiSound('select');
+            applyAllSettings();
+        }
+
+        function selectPresetWallpaper(index) {
+            settings.wpIndex = index;
+            settings.customWpUrl = '';
+            settings.customWpTitle = '';
+            playUiSound('select');
+            applyAllSettings();
+            renderWallpaperPresets();
+        }
+
+        function cycleWallpaper() {
+            settings.customWpUrl = '';
+            settings.wpIndex = (settings.wpIndex + 1) % WALLPAPER_PRESETS.length;
+            playUiSound('select');
+            applyAllSettings();
+            renderWallpaperPresets();
+        }
+
+        function handleWallpaperFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                settings.customWpUrl = e.target.result;
+                settings.customWpTitle = file.name.replace(/\.[^/.]+$/, '');
+                playUiSound('select');
+                applyAllSettings();
+                renderWallpaperPresets();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setupSlideshow() {
+            clearInterval(navState.slideshowTimer);
+            if (settings.slideshow && !settings.performanceMode) {
+                navState.slideshowTimer = setInterval(() => {
+                    settings.customWpUrl = '';
+                    settings.wpIndex = (settings.wpIndex + 1) % WALLPAPER_PRESETS.length;
+                    applyAllSettings();
+                    renderWallpaperPresets();
+                }, settings.slideshowInterval * 1000);
+            }
+        }
+
+        function renderWallpaperPresets() {
+            const grid = document.getElementById('wallpaper-presets-grid');
+            grid.innerHTML = WALLPAPER_PRESETS.map((wp, idx) => {
+                const isSelected = !settings.customWpUrl && settings.wpIndex === idx;
+                return `<button onclick="selectPresetWallpaper(${idx})" class="group relative aspect-video rounded-xl overflow-hidden border-2 transition cursor-pointer ${isSelected ? 'border-white shadow-lg scale-[1.02]' : 'border-white/10 opacity-75 hover:opacity-100'}"><img src="${wp.thumb}" alt="${wp.title}" class="w-full h-full object-cover"><div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-2 text-left"><span class="text-[11px] font-semibold text-white block truncate">${wp.title}</span></div>${isSelected ? '<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-400 shadow"></span>' : ''}</button>`;
+            }).join('');
+        }
+
+        function renderApps() {
+            const favContainer = document.getElementById('favorites-container');
+            const instContainer = document.getElementById('installed-container');
+            const favorites = apps.filter(a => a.favorite);
+            document.getElementById('fav-count-badge').textContent = favorites.length;
+            document.getElementById('installed-count-badge').textContent = apps.length;
+
+            const favSizeClasses = { 1: 'w-16 h-16 sm:w-20 sm:h-20', 2: 'w-20 h-20 sm:w-24 sm:h-24', 3: 'w-24 h-24 sm:w-28 sm:h-28' }[settings.iconSize];
+            const instSizeClasses = { 1: 'w-12 h-12 sm:w-14 sm:h-14', 2: 'w-14 h-14 sm:w-16 sm:h-16', 3: 'w-16 h-16 sm:w-20 sm:h-20' }[settings.iconSize];
+
+            if (favorites.length === 0) {
+                favContainer.innerHTML = `<div class="liquid-glass rounded-2xl px-6 py-4 text-xs text-white/70">Nenhum app nos Favoritos. Pressione <strong class="text-white">F</strong> sobre um app instalado para fixá-lo aqui.</div>`;
+            } else {
+                favContainer.innerHTML = favorites.map((app, index) => `
+                    <button data-row="1" data-col="${index}" data-app-id="${app.id}" style="--brand-glow: ${app.glow};" onclick="handleAppClick('${app.id}')" onmouseenter="setFocus(1, ${index})" class="focusable app-tile-wrapper group flex-shrink-0 flex flex-col items-center gap-2 cursor-pointer">
+                        <div class="app-icon-tile ${favSizeClasses} overflow-hidden border border-white/20 shadow-xl relative bg-neutral-900">${APP_LOGOS[app.id] || ''}${navState.editMode ? `<div class="absolute inset-0 bg-black/65 flex items-center justify-center"><span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">Remover</span></div>` : ''}</div>
+                        ${settings.showLabels ? `<span class="text-xs font-medium text-white/90 group-hover:text-white tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] max-w-[6.5rem] truncate">${app.name}</span>` : ''}
+                    </button>
+                `).join('');
+            }
+
+            instContainer.innerHTML = apps.map((app, index) => `
+                <button data-row="2" data-col="${index}" data-app-id="${app.id}" style="--brand-glow: ${app.glow};" onclick="handleAppClick('${app.id}')" onmouseenter="setFocus(2, ${index})" class="focusable app-tile-wrapper group flex flex-col items-center justify-center gap-1.5 cursor-pointer">
+                    <div class="app-icon-tile ${instSizeClasses} overflow-hidden border border-white/15 shadow-lg relative bg-neutral-900">${APP_LOGOS[app.id] || ''}${navState.editMode ? `<div class="absolute inset-0 bg-black/65 flex items-center justify-center"><span class="px-2 py-0.5 rounded-full ${app.favorite ? 'bg-amber-400 text-slate-950' : 'bg-emerald-400 text-slate-950'} text-[9px] font-bold">${app.favorite ? 'Fixo' : '+ Fav'}</span></div>` : ''}</div>
+                    ${settings.showLabels ? `<span class="text-[11px] font-medium text-white/85 group-hover:text-white truncate w-full text-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] px-0.5">${app.name}</span>` : ''}
+                </button>
+            `).join('');
+
+            renderSettingsFavManager();
+            applyFocusVisuals();
+        }
+
+        function renderSettingsFavManager() {
+            const container = document.getElementById('settings-fav-manager');
+            if (!container) return;
+            container.innerHTML = apps.map(app => `
+                <button onclick="toggleFavoriteApp('${app.id}')" class="flex items-center justify-between px-3 py-2 rounded-xl border text-left text-xs transition cursor-pointer ${app.favorite ? 'bg-amber-400/15 border-amber-300/40 text-white' : 'bg-white/[0.03] border-white/10 text-white/60 hover:text-white'}"><span class="truncate font-medium">${app.name}</span><span class="text-[10px] font-bold ml-1 ${app.favorite ? 'text-amber-300' : 'text-white/35'}">${app.favorite ? '★' : '☆'}</span></button>
+            `).join('');
+        }
+
+        function getRowElements(row) {
+            return Array.from(document.querySelectorAll(`[data-row="${row}"]`));
+        }
+
+        function setFocus(row, col, silent = true) {
+            const rowEls = getRowElements(row);
+            if (!rowEls.length) return;
+            const newCol = Math.max(0, Math.min(col, rowEls.length - 1));
+            if (!silent && (navState.focusRow !== row || navState.focusCol !== newCol)) playUiSound('move');
+            navState.focusRow = row;
+            navState.focusCol = newCol;
+            applyFocusVisuals();
+        }
+
+        function applyFocusVisuals() {
+            document.querySelectorAll('.focusable').forEach(el => el.classList.remove('is-focused'));
+            const rowEls = getRowElements(navState.focusRow);
+            if (!rowEls.length) return;
+            if (navState.focusCol >= rowEls.length) navState.focusCol = rowEls.length - 1;
+            const activeEl = rowEls[navState.focusCol];
+            if (activeEl) {
+                activeEl.classList.add('is-focused');
+                activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                if (settings.kenBurns && !settings.performanceMode) {
+                    const offset = (navState.focusCol - 4) * -0.25;
+                    document.getElementById('wallpaper-image').style.transform = `translateX(${offset}%) scale(1.03)`;
+                }
+                const appId = activeEl.getAttribute('data-app-id');
+                const statusEl = document.getElementById('focused-app-status');
+                if (appId) {
+                    const app = apps.find(a => a.id === appId);
+                    statusEl.textContent = `${app.name}${app.favorite ? ' • Favorito' : ''}`;
+                } else {
+                    statusEl.textContent = activeEl.title || 'Menu Superior';
+                }
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('launch-modal').classList.contains('hidden')) {
+                if (e.key === 'Escape' || e.key === 'Backspace') closeLaunchModal();
+                return;
+            }
+            if (!document.getElementById('settings-drawer').classList.contains('hidden')) {
+                if (e.key === 'Escape') closeSettingsDrawer();
+                return;
+            }
+            if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+            const currentRowEls = getRowElements(navState.focusRow);
+            switch (e.key) {
+                case 'ArrowRight': e.preventDefault(); if (navState.focusCol < currentRowEls.length - 1) setFocus(navState.focusRow, navState.focusCol + 1, false); break;
+                case 'ArrowLeft': e.preventDefault(); if (navState.focusCol > 0) setFocus(navState.focusRow, navState.focusCol - 1, false); break;
+                case 'ArrowDown': e.preventDefault(); if (navState.focusRow === 0) { const favs = getRowElements(1); setFocus(favs.length ? 1 : 2, 0, false); } else if (navState.focusRow === 1) { setFocus(2, Math.min(navState.focusCol, getRowElements(2).length - 1), false); } else if (navState.focusRow === 2) { const cols = Number(settings.gridCols); if (navState.focusCol + cols < currentRowEls.length) setFocus(2, navState.focusCol + cols, false); } break;
+                case 'ArrowUp': e.preventDefault(); if (navState.focusRow === 2) { const cols = Number(settings.gridCols); if (navState.focusCol - cols >= 0) setFocus(2, navState.focusCol - cols, false); else { const favs = getRowElements(1); setFocus(favs.length ? 1 : 0, Math.min(navState.focusCol, (favs.length || 3) - 1), false); } } else if (navState.focusRow === 1) { setFocus(0, Math.min(navState.focusCol, getRowElements(0).length - 1), false); } break;
+                case 'Enter': e.preventDefault(); const activeEl = currentRowEls[navState.focusCol]; if (activeEl) activeEl.click(); break;
+                case 'f': case 'F': const focusedEl = currentRowEls[navState.focusCol]; const appId = focusedEl?.getAttribute('data-app-id'); if (appId) toggleFavoriteApp(appId); break;
+                case 's': case 'S': case 'c': case 'C': e.preventDefault(); openSettingsDrawer(); break;
+            }
+        });
+
+        function handleAppClick(appId) {
+            const app = apps.find(a => a.id === appId);
+            if (!app) return;
+            if (navState.editMode) { toggleFavoriteApp(appId); return; }
+            if (app.isSettingsApp) { playUiSound('select'); openSettingsDrawer(); return; }
+            launchApp(app);
+        }
+
+        function toggleFavoriteApp(appId) {
+            const app = apps.find(a => a.id === appId);
+            if (!app) return;
+            app.favorite = !app.favorite;
+            playUiSound('fav');
+            renderApps();
+        }
+
+        function toggleEditMode() {
+            navState.editMode = !navState.editMode;
+            playUiSound('select');
+            const btn = document.getElementById('btn-edit-fav');
+            const label = document.getElementById('edit-mode-label');
+            const hint = document.getElementById('edit-hint');
+            if (navState.editMode) { btn.classList.add('border-amber-300', 'bg-amber-400/20'); label.textContent = 'Concluir'; hint.classList.remove('hidden'); } else { btn.classList.remove('border-amber-300', 'bg-amber-400/20'); label.textContent = 'Favoritos'; hint.classList.add('hidden'); }
+            renderApps();
+        }
+
+        function launchApp(app) {
+            playUiSound('select');
+            const modal = document.getElementById('launch-modal');
+            const iconWrap = document.getElementById('launch-icon-wrapper');
+            const glow = document.getElementById('launch-glow');
+            const progress = document.getElementById('launch-progress');
+            document.getElementById('launch-title').textContent = app.name;
+            iconWrap.innerHTML = APP_LOGOS[app.id] || '';
+            glow.style.backgroundColor = app.glow;
+            progress.style.width = '12%';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            clearInterval(navState.launchTimer);
+            let pct = 12;
+            navState.launchTimer = setInterval(() => { pct += 28; progress.style.width = `${Math.min(pct, 100)}%`; if (pct >= 115) closeLaunchModal(); }, 380);
+        }
+
+        function closeLaunchModal() {
+            clearInterval(navState.launchTimer);
+            const modal = document.getElementById('launch-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openSettingsDrawer() {
+            playUiSound('select');
+            renderWallpaperPresets();
+            renderSettingsFavManager();
+            const drawer = document.getElementById('settings-drawer');
+            drawer.classList.remove('hidden');
+            drawer.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeSettingsDrawer() {
+            playUiSound('move');
+            const drawer = document.getElementById('settings-drawer');
+            drawer.classList.add('hidden');
+            drawer.classList.remove('flex');
+        }
+
+        function switchSettingsTab(tabName) {
+            playUiSound('move');
+            document.querySelectorAll('.settings-tab').forEach(btn => {
+                const isActive = btn.getAttribute('data-tab') === tabName;
+                btn.classList.toggle('border-white', isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('border-transparent', !isActive);
+                btn.classList.toggle('text-white/55', !isActive);
+            });
+            document.querySelectorAll('.settings-panel').forEach(panel => {
+                panel.classList.toggle('hidden', panel.id !== `tab-panel-${tabName}`);
+            });
+        }
+
+        function resetAllSettings() {
+            settings = { ...DEFAULT_SETTINGS };
+            apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+            playUiSound('select');
+            applyAllSettings();
+            renderWallpaperPresets();
+        }
+
+        function clearMemoryCache() {
+            playUiSound('select');
+            if (typeof Android !== 'undefined' && Android.clearCache) {
+                Android.clearCache();
+            }
+            alert('Cache do WebView limpo. A launcher vai recarregar os elementos visuais.');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateClock();
+            setInterval(updateClock, 1000);
+            renderWallpaperPresets();
+            applyAllSettings();
+            setFocus(1, 0, true);
+        });
+    </script>
+</body>
+</html>
