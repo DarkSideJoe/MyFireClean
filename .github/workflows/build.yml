@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -22,23 +22,42 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Normalizar gradlew
+      # Instala o Gradle 8.2 direto, sem usar o gradlew (que é antigo/incompatível)
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.2'
+
+      - name: Ambiente
         run: |
-          sed -i 's/\r$//' gradlew
-          chmod +x gradlew
+          java -version
+          gradle --version
 
       - name: Build Debug APK
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+          gradle assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
 
-      - name: Exibir erro do Gradle
+      - name: Mostrar erro
         if: failure()
         run: |
-          MSG=$(grep -m1 -A8 "What went wrong" gradle-build.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-800)
-          echo "::error title=Falha no Gradle::${MSG:-erro antes do Gradle iniciar - ver log}"
-          echo "---------- ULTIMAS 40 LINHAS ----------"
-          tail -n 40 gradle-build.log
+          echo "---------- ULTIMAS 60 LINHAS ----------"
+          tail -n 60 gradle-build.log || true
+
+      - name: Publicar log (branch ci-logs)
+        if: failure()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          cp gradle-build.log /tmp/gradle-build.log
+          git checkout --orphan ci-logs
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/gradle-build.log gradle-build.log
+          git add -f gradle-build.log
+          git commit -m "log do build ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
 
       - name: Upload APK
         if: success()
