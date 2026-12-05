@@ -9,9 +9,6 @@ buildscript {
     }
 }
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
+// ATENÇÃO: não declare "allprojects { repositories { ... } }" aqui.
+// O settings.gradle.kts usa RepositoriesMode.FAIL_ON_PROJECT_REPOS,
+// então os repositórios vêm só de lá. Declarar nos dois quebra o build.
