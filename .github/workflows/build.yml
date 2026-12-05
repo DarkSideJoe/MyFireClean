@@ -1,9 +1,7 @@
 name: Build APK
 
 on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+  workflow_dispatch:        # só roda quando você clicar em "Run workflow"
 
 permissions:
   contents: write
@@ -22,11 +20,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      # Instala o Gradle 8.2 direto, sem usar o gradlew (que é antigo/incompatível)
-      - name: Setup Gradle
+      - name: Setup Gradle 8.2
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.2'
+          # O wrapper do repo não é oficial (hash desconhecido). Como não usamos
+          # ./gradlew no CI, desativamos a validação dele.
+          validate-wrappers: false
 
       - name: Ambiente
         run: |
