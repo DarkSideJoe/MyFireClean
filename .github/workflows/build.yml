@@ -22,16 +22,26 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      # O gradlew foi commitado com CRLF (Windows). No Linux isso quebra o script.
       - name: Normalizar gradlew
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Exibir erro do Gradle
+        if: failure()
+        run: |
+          MSG=$(grep -m1 -A8 "What went wrong" gradle-build.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-800)
+          echo "::error title=Falha no Gradle::${MSG:-erro antes do Gradle iniciar - ver log}"
+          echo "---------- ULTIMAS 40 LINHAS ----------"
+          tail -n 40 gradle-build.log
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: CleanYourTV-debug
